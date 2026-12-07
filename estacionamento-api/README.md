@@ -1,159 +1,88 @@
-# Estacionamento API
+# Sistema de Gerenciamento de Estacionamento
 
-O trabalho de estacionamento convertido de programa de console para API REST com Spring Boot.
+Projeto acadêmico A3 da disciplina de **Estruturas de dados e análise de algoritmos**, desenvolvido no **6º período de Ciência da Computação**.
 
-- **Sem banco de dados.** Tudo continua em memória: matriz `Vaga[][]`, `HashMap` de placas e `LinkedList` de histórico. Reiniciar a aplicação zera os dados.
-- **Sem login.** Nenhum endpoint pede usuário, senha ou token.
-- **CORS liberado** para qualquer origem, então o front pode rodar em outra porta.
+## Sobre o projeto
 
-O contrato completo está em [API.md](API.md). As interfaces TypeScript prontas para o front estão em [frontend/estacionamento-api.ts](frontend/estacionamento-api.ts).
+O sistema ajuda operadores de estacionamento a controlar a ocupação do pátio. Na entrada, registra a placa e aloca a primeira vaga livre. Durante a permanência, permite localizar o veículo pela placa e consultar o mapa de ocupação. Na saída, calcula o valor a pagar, libera a vaga e registra a movimentação no histórico. A interface também permite colocar vagas em manutenção e consultar os totais de ocupação.
 
----
+A aplicação evoluiu de um programa de terminal para uma interface web em React e TypeScript, integrada a uma API REST em Java com Spring Boot. Os dados do pátio ficam em memória e são apagados quando a API é reiniciada ou quando a configuração é reaplicada pela interface.
 
-## 1. Instalar o Java (esta máquina ainda não tem)
+## Objetivo acadêmico
 
-A API precisa do **JDK 17 ou superior** e do **Maven**. Abra o PowerShell e rode:
+A A3 propõe resolver um problema prático com estruturas de dados e algoritmos, justificar as escolhas e analisar o comportamento da solução com diferentes volumes de dados. Neste projeto, a pergunta é como organizar as vagas e os registros de modo que o sistema consiga alocar espaço, localizar veículos rapidamente e manter o mapa e o histórico coerentes após cada movimentação.
 
-```bash
-winget install --id Microsoft.OpenJDK.17 -e --accept-package-agreements --accept-source-agreements
-```
+## Estruturas de dados e algoritmos
 
-```bash
-winget install --id Apache.Maven -e --accept-package-agreements --accept-source-agreements
-```
+| Estrutura | Escolha e impacto |
+| --- | --- |
+| Matriz de vagas (`Vaga[][]`) | Representa as filas e posições do pátio. O acesso por índices custa O(1). Encontrar a primeira vaga disponível custa O(N) no pior caso, pois a entrada pode examinar todas as vagas. O relatório de ocupação também custa O(N), pois percorre o pátio para montar o mapa e os totais. |
+| Tabela hash (`HashMap<String, Vaga>`) | Associa cada placa à sua vaga. A consulta tem custo médio O(1), o que permite buscar o veículo sem percorrer a matriz. A entrada adiciona essa associação e a saída a remove. |
+| Lista encadeada (`LinkedList<Registro>`) | Mantém os registros por ordem de saída. A inclusão ao final custa O(1), e a consulta ao histórico percorre os registros em O(H). |
 
-**Feche e abra o PowerShell de novo** para que o PATH seja atualizado. Depois confirme:
+N representa o total de vagas e H representa o total de saídas registradas. Partindo de um pátio vazio, preencher N vagas sucessivamente custa O(N²), pois cada entrada inicia a procura no começo da matriz e passa pelas vagas já ocupadas.
 
-```bash
-java -version; mvn -version
-```
+## O que o roteiro avalia e por quê
 
-Se preferir não instalar nada pela linha de comando, a alternativa é abrir a pasta `estacionamento-api` no **IntelliJ IDEA Community**: ele baixa o JDK e já traz o Maven embutido, e aí basta rodar a classe `EstacionamentoApiApplication`. O **VS Code** com a extensão *Extension Pack for Java* faz o mesmo.
+As pontuações abaixo correspondem ao valor de cada entrega no roteiro.
 
----
+| Entrega | Valor | O que é avaliado e por quê |
+| --- | ---: | --- |
+| 1. Definição do problema | 3 pontos | Contexto, público, objetivo e funcionalidades. Delimita o problema real que o sistema precisa resolver e orienta as decisões de implementação. |
+| 2. Estruturas de dados e algoritmos | 4 pontos | Escolha e justificativa das estruturas, representação dos fluxos e análise inicial de complexidade. Mostra por que a matriz, a tabela hash e a lista atendem a operações diferentes. |
+| 3. Desenvolvimento da solução | 6 pontos | Código-fonte, implementação das estruturas e algoritmos, demonstração das funcionalidades e registro das dificuldades e soluções. Permite verificar como o modelo foi aplicado ao fluxo do estacionamento. |
+| 4. Testes e análise | 6 pontos | Testes com diferentes volumes, comparação do desempenho, tempos quando aplicáveis, apresentação dos resultados e análise de complexidade. Permite verificar a correção das operações e observar como o volume afeta seu custo. |
+| 5. Projeto final e apresentação | 6 pontos | Relatório consolidado, código completo, apresentação dos resultados, demonstração e conclusão sobre as escolhas técnicas. Reúne as evidências de funcionamento e a interpretação dos resultados. |
 
-## 2. Rodar
+## Testes desenvolvidos
 
-```bash
+- **Testes unitários com JUnit.** Verificam a alocação da primeira vaga, a recusa de placa vazia ou duplicada, a lotação, as regras de manutenção, a cobrança, a liberação da vaga e a rejeição de saídas inválidas. Esses cenários conferem se o estado do pátio permanece consistente após operações válidas e recusadas.
+- **Inicialização do Spring Boot.** Verifica se o contexto da API carrega com os componentes e configurações da aplicação.
+- **Testes funcionais no navegador.** Exercitam entrada, busca por placa, manutenção e liberação de vagas, saída, histórico, reutilização de vaga e reinício do pátio. A conferência do mapa, das mensagens e dos valores verifica se a interface reflete as operações realizadas na API..
+- **Teste automatizado de desempenho.** Mede o cadastro de todos os veículos, 1.000 buscas por placa e 100 relatórios de ocupação em pátios de 100, 500 e 1.000 vagas. Cada cenário tem um aquecimento descartado e três repetições medidas. O teste chama diretamente o serviço Java e verifica os dados retornados. O [procedimento de desempenho](docs/testes-desempenho.md) descreve a medição e os arquivos gerados.
+
+### Resultados de desempenho
+
+Os valores da execução de 5 de novembro de 2026 são médias de três repetições e representam o tempo total de cada lote, em milissegundos. O relatório registra **15 testes automatizados executados, sem falhas nem erros**.
+
+| Veículos | Todas as entradas (ms) | 1.000 buscas (ms) | 100 relatórios (ms) |
+| ---: | ---: | ---: | ---: |
+| 100 | 16,10 | 21,71 | 116,30 |
+| 500 | 29,44 | 7,48 | 202,40 |
+| 1.000 | 20,87 | 3,10 | 257,91 |
+
+O tempo dos relatórios aumentou com o número de vagas, comportamento compatível com a varredura da matriz. Os tempos de entrada oscilaram, e as buscas ficaram mais rápidas nos cenários executados depois. Aquecimento da JVM, compilação JIT e coleta de lixo podem influenciar essas medições. A complexidade é determinada pela leitura dos algoritmos. As medições registram o comportamento do serviço em execução sequencial, fora da rede e do navegador.
+
+## Telas do sistema
+
+![Mapa 3D de vagas](docs/telas/02-mapa-de-vagas.png)
+
+[Painel](docs/telas/01-painel.png) · [Entrada de veículo](docs/telas/03-entrada-de-veiculo.png) · [Saída](docs/telas/04-saida-e-cobranca.png) · [Histórico](docs/telas/05-historico.png)
+
+
+## Como executar
+
+Com o JDK 17 ou superior e o Maven, inicie a API na pasta que contém o `pom.xml`.
+
+```powershell
 mvn spring-boot:run
 ```
 
-A API sobe em `http://localhost:8080`.
+Em outro terminal, com Node.js 20.19+ na série 20 ou 22.13+ na série 22 e npm, inicie a interface.
 
-Para gerar o `.jar` e rodar sem o Maven:
-
-```bash
-mvn clean package
+```powershell
+cd frontend
+npm ci
+npm run dev
 ```
 
-```bash
-java -jar target/estacionamento-api-1.0.0.jar
-```
+Abra o endereço exibido pelo Vite, normalmente [localhost:5173](http://localhost:5173). A API roda na porta 8080, com [Swagger UI](http://localhost:8080/swagger-ui.html). Consulte também o [contrato da API](API.md) e as [requisições de exemplo](requests.http).
 
-Rodar os testes:
+Na pasta do `pom.xml`, execute a suíte completa ou apenas o teste de desempenho.
 
-```bash
+```powershell
 mvn test
+mvn -Dtest=EstacionamentoDesempenhoTest test
 ```
 
----
-
-## 3. Conferir se está no ar
-
-Abra no navegador:
-
-| Endereço | O que é |
-|---|---|
-| `http://localhost:8080` | A tela de operação do pátio |
-| `http://localhost:8080/swagger-ui.html` | Documentação navegável, dá para testar cada endpoint pelo navegador |
-| `http://localhost:8080/v3/api-docs` | Contrato OpenAPI em JSON, serve para gerar código no front |
-| `http://localhost:8080/api/relatorio` | Mapa das vagas |
-
-O arquivo [requests.http](requests.http) tem uma sequência de chamadas de exemplo. Funciona direto no VS Code com a extensão *REST Client* ou no IntelliJ.
-
----
-
-## 4. Endpoints
-
-| Menu do programa original | Método | Caminho |
-|---|---|---|
-| 1 — Entrada de veículo | `POST` | `/api/entradas` |
-| 2 — Buscar veículo por placa | `GET` | `/api/veiculos/{placa}` |
-| 3 — Saída de veículo | `POST` | `/api/saidas` |
-| 4 — Relatório de ocupação | `GET` | `/api/relatorio` |
-| 5 — Histórico | `GET` | `/api/historico` |
-| 6 — Manutenção da vaga | `PATCH` | `/api/vagas/{idVaga}/manutencao` |
-
-Endpoints extras criados para o front: `GET /api/veiculos`, `GET /api/vagas`, `GET /api/vagas/{idVaga}`, `GET /api/configuracao` e `PUT /api/configuracao`.
-
-Detalhes de cada um, com exemplos de JSON e a tabela de códigos de erro, em [API.md](API.md).
-
----
-
-## 5. A tela de demonstração
-
-O front-end fica em `src/main/resources/static/index.html` e é servido pelo próprio Spring Boot em `http://localhost:8080`. É um único arquivo, sem build, sem npm e sem framework, então não há nada para instalar.
-
-A tela abre com a contagem de vagas livres, o mapa do pátio por fila, o formulário de entrada, a busca por placa, a lista de veículos estacionados e o histórico de saídas. Clicar numa vaga abre as ações dela: registrar saída, pôr em manutenção ou liberar.
-
-Todos os dados vêm da API. A tela não guarda nada e não simula nada: sem o Spring Boot no ar, ela mostra um aviso de API fora do ar com um botão para tentar de novo.
-
-Se preferir abrir a tela por outro servidor, como o Live Server do VS Code, ela procura a API em `http://localhost:8080` automaticamente. O CORS já está liberado para isso.
-
----
-
-## 6. Estrutura do projeto
-
-```
-src/main/java/br/com/estacionamento/
-  EstacionamentoApiApplication.java   entrada da aplicação (substitui o antigo Main)
-  config/
-    EstacionamentoProperties.java     tamanho do estacionamento e tabela de preços
-    WebConfig.java                    CORS liberado para o front
-    OpenApiConfig.java                título e descrição do Swagger
-  domain/                             regra de negócio, Java puro, sem Spring
-    Estacionamento.java               mesma lógica do trabalho original
-    Vaga.java  Veiculo.java  Registro.java
-  dto/                                corpos de requisição e resposta (records)
-  service/
-    EstacionamentoService.java        guarda o estado em memória e monta os DTOs
-  controller/                         os endpoints HTTP
-  exception/                          erros e o tratador global
-  util/TempoUtil.java                 leitura e formatação de datas
-```
-
-### O que mudou em relação ao código original
-
-| Antes | Agora |
-|---|---|
-| `Main` com `Scanner` e menu numérico | Controllers REST, um endpoint por opção do menu |
-| `System.out.println` dentro das regras | Métodos devolvem objetos ou lançam exceção |
-| Mensagem de erro impressa na tela | JSON de erro com status HTTP e código estável |
-| `Vaga[][]`, `HashMap`, `LinkedList` | Iguais, sem mudança |
-| Cálculo do valor e formatação da permanência | Iguais, sem mudança |
-| `Registro(veiculo, valor)` | Ganhou o campo `idVaga`, para o front mostrar de qual vaga o veículo saiu |
-| Vagas e preços fixos no código | Vêm do `application.yml` e podem mudar em tempo de execução |
-
----
-
-## 7. Configuração
-
-Edite `src/main/resources/application.yml`:
-
-```yaml
-estacionamento:
-  filas: 3
-  vagas-por-fila: 4
-  valor-primeira-hora: 5.00
-  valor-hora-adicional: 3.00
-```
-
-Para mudar sem reiniciar, use `PUT /api/configuracao`. Esse endpoint recria o estacionamento e **apaga vagas, veículos e histórico**, o que é prático para reiniciar uma demonstração.
-
----
-
-## 8. Observações
-
-- O estado é compartilhado por todos que chamam a API ao mesmo tempo. Como `HashMap` e `LinkedList` não são seguros para acesso concorrente, os métodos do serviço são `synchronized`.
-- As respostas trazem cada data duas vezes: em ISO-8601, para o front calcular, e já formatada em `dd/MM/yyyy HH:mm`, para exibir direto na tela.
-- `valorParcial` mostra quanto o veículo pagaria se saísse naquele instante, então muda a cada consulta.
+O teste de desempenho grava as medições, as médias e os dados do ambiente em `target/resultados-testes/`.
